@@ -106,8 +106,11 @@
 
         <!-- Progress bar -->
         <div>
-          <div class="flex justify-between text-xs text-slate-500 mb-1">
-            <span>完成進度</span>
+          <div class="flex justify-between items-center text-xs text-slate-500 mb-1">
+            <span class="inline-flex items-center gap-1">
+              <span>完成進度</span>
+              <span id="autoSaveBadge" class="text-[11px] text-emerald-600 font-medium">・已自動暫存</span>
+            </span>
             <span id="progressText" class="font-medium text-slate-700">0 / 0 位</span>
           </div>
           <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
@@ -543,6 +546,13 @@
             positiveTags: state.positiveTags,
             improvementTags: state.improvementTags
           }));
+          const badge = document.getElementById('autoSaveBadge');
+          if (badge) {
+            const now = new Date();
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            badge.textContent = `・已暫存 ${hh}:${mm}`;
+          }
         } catch (e) {
           // ignore
         }
@@ -1040,16 +1050,27 @@
 
             let seatCol = -1;
             let nameCol = -1;
+            let nickCol = -1;
             let roleCol = -1;
+            let posCol = -1;
+            let impCol = -1;
             let specialCol = -1;
+            let toneCol = -1;
+            let commentCol = -1;
             let startRow = 0;
 
             const firstRow = rows[0].map(c => String(c || '').trim());
             firstRow.forEach((cell, idx) => {
-              if (/姓名|名字|學生|name/i.test(cell)) nameCol = idx;
+              if (/^姓名$|名字|學生姓名|name/i.test(cell)) nameCol = idx;
+              else if (nameCol === -1 && /姓名/.test(cell)) nameCol = idx;
               if (/座號|編號|號碼|no|seat/i.test(cell)) seatCol = idx;
+              if (/稱呼|暱稱|後兩字/i.test(cell)) nickCol = idx;
               if (/幹部|科長|股長|小老師|職稱|職務|role/i.test(cell)) roleCol = idx;
+              if (/正向|優點|亮點/i.test(cell)) posCol = idx;
+              if (/待加強|改進|期許/i.test(cell)) impCol = idx;
               if (/特別|表現|備註|note/i.test(cell)) specialCol = idx;
+              if (/語氣|風格/i.test(cell)) toneCol = idx;
+              if (/評語|comment/i.test(cell)) commentCol = idx;
             });
 
             if (nameCol !== -1 || seatCol !== -1) {
@@ -1066,29 +1087,56 @@
               }
             }
 
+            const toneNameToId = Object.fromEntries(TONES.map(t => [t.name, t.id]));
+
+            function resolveTags(rawStr, tagList, prefix, isPos) {
+              if (!rawStr) return [];
+              const labels = rawStr.split(/[、,，/]+/).map(x => x.trim()).filter(Boolean);
+              const ids = [];
+              labels.forEach((lbl, idx) => {
+                let found = tagList.find(t => t.label === lbl);
+                if (!found) {
+                  found = isPos
+                    ? { id: `${prefix}_${Date.now()}_${idx}`, label: lbl, short: lbl }
+                    : { id: `${prefix}_${Date.now()}_${idx}`, label: lbl, tip: `加強${lbl}` };
+                  tagList.push(found);
+                }
+                if (!ids.includes(found.id)) ids.push(found.id);
+              });
+              return ids;
+            }
+
             const imported = [];
             let autoSeat = 1;
+            let restoredComments = 0;
             for (let i = startRow; i < rows.length; i++) {
               const row = rows[i];
               if (!row) continue;
               const rawName = String(row[nameCol] || '').trim();
               if (!rawName) continue;
               const rawSeat = seatCol !== -1 ? String(row[seatCol] || '').trim() : String(autoSeat);
+              const rawNick = nickCol !== -1 ? String(row[nickCol] || '').trim() : '';
               const rawRole = roleCol !== -1 ? String(row[roleCol] || '').trim() : '';
+              const rawPos = posCol !== -1 ? String(row[posCol] || '').trim() : '';
+              const rawImp = impCol !== -1 ? String(row[impCol] || '').trim() : '';
               const rawSpecial = specialCol !== -1 ? String(row[specialCol] || '').trim() : '';
+              const rawTone = toneCol !== -1 ? String(row[toneCol] || '').trim() : '';
+              const rawComment = commentCol !== -1 ? String(row[commentCol] || '').trim() : '';
+              if (rawComment) restoredComments++;
+
               imported.push({
                 id: 'imp_' + Date.now() + '_' + i,
                 seat: rawSeat || String(autoSeat),
                 name: rawName,
-                nickname: extractNickname(rawName),
+                nickname: rawNick || extractNickname(rawName),
                 role: rawRole,
-                pos: [],
-                imp: [],
+                pos: resolveTags(rawPos, state.positiveTags, 'cp', true),
+                imp: resolveTags(rawImp, state.improvementTags, 'ci', false),
                 special: rawSpecial,
-                tone: 'warm',
+                tone: toneNameToId[rawTone] || 'warm',
                 seed: i % 5,
-                comment: '',
-                manualEdited: false
+                comment: rawComment,
+                manualEdited: Boolean(rawComment)
               });
               autoSeat++;
             }
@@ -1103,7 +1151,11 @@
             saveState();
             renderStudentList();
             renderActiveStudent();
-            showToast(`成功匯入 ${imported.length} 位學生！`);
+            if (restoredComments > 0) {
+              showToast(`已還原 ${imported.length} 位學生進度（含 ${restoredComments} 筆已完成評語）！`);
+            } else {
+              showToast(`成功匯入 ${imported.length} 位學生！`);
+            }
           } catch (err) {
             showToast('解析檔案失敗，請確認為有效的 Excel 或 CSV 檔');
           }
