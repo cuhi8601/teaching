@@ -1,0 +1,1507 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>學生期末評語產生器（40字精簡版・支援AI）</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #1e293b;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    .tag-btn {
+      transition: all 0.15s ease;
+    }
+    .tag-btn:active {
+      transform: scale(0.97);
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .animate-spin-fast {
+      animation: spin 0.8s linear infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="sparkles" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold text-slate-800 leading-tight">學生期末評語產生器</h1>
+          <p class="text-xs text-slate-500">目標 40 字內（上限 50 字）× 幹部填寫 × Excel 匯入 × 支援 Gemini AI</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnOpenAiModal" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg border transition bg-violet-50 text-violet-700 border-violet-200 hover:bg-violet-100">
+          <i data-lucide="bot" class="w-4 h-4"></i>
+          <span id="aiStatusText">設定 AI 串接</span>
+        </button>
+
+        <button id="btnDownloadTemplate" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-600"></i>
+          <span>下載範例檔</span>
+        </button>
+
+        <label for="excelFileInput" class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition">
+          <i data-lucide="upload" class="w-4 h-4"></i>
+          <span>匯入 Excel</span>
+          <input id="excelFileInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+        </label>
+
+        <button id="btnExportExcel" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs sm:text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg shadow-sm transition">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>匯出評語 Excel</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+    <!-- Left Sidebar: Student List -->
+    <aside class="lg:col-span-4 xl:col-span-3 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col lg:sticky lg:top-20">
+      <div class="p-4 border-b border-slate-100 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+            <i data-lucide="users" class="w-4 h-4 text-indigo-600"></i>
+            <span>學生名單</span>
+            <span id="studentCountBadge" class="ml-1 px-2 py-0.5 text-xs font-semibold rounded-full bg-slate-100 text-slate-600">0</span>
+          </h2>
+          <div class="flex items-center gap-1">
+            <button id="btnOpenAddModal" type="button" title="手動新增學生" class="p-1.5 text-indigo-600 hover:bg-indigo-50 rounded-lg transition">
+              <i data-lucide="user-plus" class="w-4 h-4"></i>
+            </button>
+            <button id="btnOpenPasteModal" type="button" title="批次貼上姓名" class="p-1.5 text-slate-600 hover:bg-slate-100 rounded-lg transition">
+              <i data-lucide="clipboard-paste" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Progress bar -->
+        <div>
+          <div class="flex justify-between text-xs text-slate-500 mb-1">
+            <span>完成進度</span>
+            <span id="progressText" class="font-medium text-slate-700">0 / 0 位</span>
+          </div>
+          <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+            <div id="progressBar" class="h-full bg-indigo-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <!-- Search input -->
+        <div class="relative">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+          <input id="studentSearch" type="text" placeholder="搜尋座號或姓名..." class="w-full pl-9 pr-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition" />
+        </div>
+      </div>
+
+      <!-- List container -->
+      <div id="studentListContainer" class="divide-y divide-slate-100 max-h-72 lg:max-h-[calc(100vh-300px)] overflow-y-auto custom-scrollbar">
+        <!-- Rendered by JS -->
+      </div>
+
+      <!-- Footer actions -->
+      <div class="p-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-2">
+        <button id="btnCopyAll" type="button" class="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 rounded-lg transition">
+          <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+          <span>複製全班</span>
+        </button>
+        <button id="btnResetDemo" type="button" class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition" title="重設為範例名單">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span>重設</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Right Main Panel: Editor & Generator -->
+    <section class="lg:col-span-8 xl:col-span-9 space-y-5">
+      <!-- Active Student Header Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3.5">
+          <div id="activeAvatar" class="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white font-bold text-lg flex items-center justify-center shadow-sm">
+            --
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span id="activeSeat" class="px-2 py-0.5 text-xs font-semibold rounded-md bg-slate-100 text-slate-600">座號 -</span>
+              <h2 id="activeFullName" class="text-xl font-bold text-slate-800">請選擇學生</h2>
+              <span id="activeStatusBadge" class="px-2 py-0.5 text-xs font-medium rounded-full bg-slate-100 text-slate-500">尚未產生</span>
+            </div>
+            <div class="mt-1 flex items-center gap-2 text-xs text-slate-500 flex-wrap">
+              <span>評語稱呼（預設後兩字）：</span>
+              <input id="nicknameInput" type="text" class="w-24 px-2 py-0.5 text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="稱呼" />
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="btnPrevStudent" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition">
+            <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            <span>上一位</span>
+          </button>
+          <button id="btnNextStudent" type="button" class="inline-flex items-center gap-1 px-3 py-1.5 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm transition">
+            <span>下一位</span>
+            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Step 1: Traits Selector -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-5">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center">1</span>
+            <h3 class="text-base font-bold text-slate-800">點選學生特質</h3>
+            <span id="selectedTraitSummary" class="text-xs text-slate-500">（已選 0 項優點、0 項待加強）</span>
+          </div>
+          <button id="btnClearTraits" type="button" class="text-xs font-medium text-slate-500 hover:text-rose-600 transition">
+            清除本生勾選
+          </button>
+        </div>
+
+        <!-- Positive Traits -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div class="flex items-center gap-1.5 text-sm font-semibold text-emerald-700">
+              <i data-lucide="thumbs-up" class="w-4 h-4"></i>
+              <span>正向特質與亮點</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <input id="customPosInput" type="text" placeholder="新增自訂優點..." class="w-36 sm:w-44 px-2.5 py-1 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+              <button id="btnAddPosTag" type="button" class="px-2.5 py-1 text-xs font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition">+ 加入</button>
+            </div>
+          </div>
+          <div id="positiveTagsContainer" class="flex flex-wrap gap-2">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+
+        <div class="border-t border-slate-100"></div>
+
+        <!-- Improvement Traits -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <div class="flex items-center gap-1.5 text-sm font-semibold text-amber-700">
+              <i data-lucide="compass" class="w-4 h-4"></i>
+              <span>待加強與期許方向</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <input id="customImpInput" type="text" placeholder="新增自訂待加強..." class="w-36 sm:w-44 px-2.5 py-1 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400" />
+              <button id="btnAddImpTag" type="button" class="px-2.5 py-1 text-xs font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-lg transition">+ 加入</button>
+            </div>
+          </div>
+          <div id="improvementTagsContainer" class="flex flex-wrap gap-2">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 2: Role (Cadre / Subject Leader) & Special Notes -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+        <div class="flex items-center gap-2">
+          <span class="w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center">2</span>
+          <h3 class="text-base font-bold text-slate-800">幹部／科長與特別表現（自行填寫）</h3>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+          <div class="md:col-span-4 space-y-1.5">
+            <label for="roleInput" class="block text-xs font-semibold text-slate-600">擔任幹部／科長／小老師（選填）</label>
+            <input id="roleInput" type="text" placeholder="例如：班長、風紀股長、數學科長..." class="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition" />
+          </div>
+          <div class="md:col-span-8 space-y-1.5">
+            <label for="specialNoteInput" class="block text-xs font-semibold text-slate-600">特別表現或補充事項（選填）</label>
+            <input id="specialNoteInput" type="text" placeholder="例如：科展表現亮眼、校慶接力拚勁十足、段考大幅進步..." class="w-full px-3.5 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition" />
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+          <span>快速填入參考：</span>
+          <button type="button" data-quick-note="班級幹部盡責" class="quick-note-btn px-2 py-0.5 bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 rounded-md transition">班級幹部盡責</button>
+          <button type="button" data-quick-note="學科競賽亮眼" class="quick-note-btn px-2 py-0.5 bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 rounded-md transition">學科競賽亮眼</button>
+          <button type="button" data-quick-note="成績穩步進步" class="quick-note-btn px-2 py-0.5 bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 rounded-md transition">成績穩步進步</button>
+          <button type="button" data-quick-note="活動積極投入" class="quick-note-btn px-2 py-0.5 bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 rounded-md transition">活動積極投入</button>
+        </div>
+      </div>
+
+      <!-- Step 3: Tone Selection & Generated Output -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold flex items-center justify-center">3</span>
+            <h3 class="text-base font-bold text-slate-800">選擇語氣與生成評語</h3>
+          </div>
+          <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer select-none">
+            <input id="autoGenerateToggle" type="checkbox" checked class="rounded text-indigo-600 focus:ring-indigo-500" />
+            <span>點選時即時更新評語（快速模板）</span>
+          </label>
+        </div>
+
+        <!-- Tone Cards -->
+        <div id="toneSelectorContainer" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2">
+          <!-- Rendered by JS -->
+        </div>
+
+        <!-- Generated Comment Area -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between flex-wrap gap-2">
+            <span class="text-xs font-semibold text-slate-600">生成結果（建議 40 字內，最多 50 字・可直接修改）</span>
+            <div class="flex items-center gap-2">
+              <span id="charCountLabel" class="px-2 py-0.5 text-xs font-semibold rounded-full bg-emerald-50 text-emerald-700">0 / 40 字（上限 50）</span>
+            </div>
+          </div>
+          <textarea id="commentOutput" rows="3" placeholder="點選上方特質或點擊「AI 產生評語」，系統將自動控制於 40 字左右（最多 50 字）..." class="w-full px-4 py-3 text-base leading-relaxed text-slate-800 bg-indigo-50/40 border border-indigo-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition"></textarea>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btnAiGenerate" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 rounded-xl shadow-sm transition">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+              <span id="btnAiGenerateLabel">AI 產生評語</span>
+            </button>
+            <button id="btnRegenerate" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl transition">
+              <i data-lucide="shuffle" class="w-4 h-4"></i>
+              <span>換一種句型</span>
+            </button>
+            <button id="btnCopyOne" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition">
+              <i data-lucide="copy" class="w-4 h-4"></i>
+              <span>複製評語</span>
+            </button>
+          </div>
+
+          <button id="btnSaveAndNext" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm transition">
+            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+            <span>完成並切換下一位</span>
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal: AI Settings (Gemini API) -->
+  <div id="aiModal" class="fixed inset-0 z-50 hidden bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-800 flex items-center gap-2">
+          <i data-lucide="bot" class="w-5 h-5 text-violet-600"></i>
+          <span>串接 Gemini AI 設定</span>
+        </h3>
+        <button id="btnCloseAiModal" type="button" class="p-1 text-slate-400 hover:text-slate-600 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-3 rounded-xl bg-violet-50 border border-violet-100 text-xs text-violet-900 space-y-1.5 leading-relaxed">
+        <p class="font-semibold">如何取得免費 API Key？</p>
+        <p>1. 前往 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="underline font-semibold text-violet-700">Google AI Studio</a> 登入 Google 帳號。</p>
+        <p>2. 點擊「建立 API 金鑰 (Create API key)」並複製貼到下方。</p>
+        <p class="text-violet-700 pt-0.5">🔒 隱私保護：金鑰僅儲存在您的瀏覽器本機；呼叫 AI 時<strong>只傳送姓名後兩字、特質與職務</strong>，絕不傳送學生全名與座號。</p>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label for="aiApiKeyInput" class="block text-xs font-semibold text-slate-600 mb-1">Gemini API Key</label>
+          <div class="relative">
+            <input id="aiApiKeyInput" type="password" placeholder="AIzaSy..." class="w-full pr-10 pl-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500" />
+            <button id="btnToggleKeyVis" type="button" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600" title="顯示/隱藏金鑰">
+              <i data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label for="aiModelSelect" class="block text-xs font-semibold text-slate-600 mb-1">使用模型</label>
+          <select id="aiModelSelect" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-violet-500">
+            <option value="gemini-2.5-flash">gemini-2.5-flash（推薦：速度快、文筆自然）</option>
+            <option value="gemini-2.0-flash">gemini-2.0-flash（穩定備用）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-2">
+        <button id="btnClearAiKey" type="button" class="px-3 py-1.5 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-lg">清除金鑰</button>
+        <div class="flex gap-2">
+          <button id="btnCancelAiModal" type="button" class="px-3.5 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">取消</button>
+          <button id="btnSaveAiKey" type="button" class="px-4 py-1.5 text-sm font-semibold text-white bg-violet-600 hover:bg-violet-700 rounded-lg">儲存設定</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Add Single Student -->
+  <div id="addStudentModal" class="fixed inset-0 z-50 hidden bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-800">新增學生</h3>
+        <button id="btnCloseAddModal" type="button" class="p-1 text-slate-400 hover:text-slate-600 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">座號（選填）</label>
+          <input id="newStudentSeat" type="text" placeholder="例如：6" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">學生姓名</label>
+          <input id="newStudentName" type="text" placeholder="例如：陳怡君" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">幹部／科長（選填）</label>
+          <input id="newStudentRole" type="text" placeholder="例如：數學科長" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="btnCancelAddModal" type="button" class="px-3.5 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">取消</button>
+        <button id="btnConfirmAddStudent" type="button" class="px-4 py-1.5 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg">確定新增</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Batch Paste Names -->
+  <div id="pasteModal" class="fixed inset-0 z-50 hidden bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-800">批次貼上學生名單</h3>
+        <button id="btnClosePasteModal" type="button" class="p-1 text-slate-400 hover:text-slate-600 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-500">每行輸入一位學生姓名（或從 Excel 直接複製姓名欄貼上），系統會自動依序編排座號。</p>
+      <textarea id="pasteTextarea" rows="7" placeholder="林子涵&#10;陳宇軒&#10;張品妍" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+      <div class="flex items-center justify-between pt-1">
+        <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer">
+          <input id="pasteReplaceToggle" type="checkbox" checked class="rounded text-indigo-600" />
+          <span>取代目前名單</span>
+        </label>
+        <div class="flex gap-2">
+          <button id="btnCancelPasteModal" type="button" class="px-3.5 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">取消</button>
+          <button id="btnConfirmPaste" type="button" class="px-4 py-1.5 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg">匯入名單</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 text-white text-sm font-medium shadow-lg transition-all">
+    <i data-lucide="info" class="w-4 h-4 text-indigo-300"></i>
+    <span id="toastMessage">已複製</span>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'student_comment_gen_v2';
+      const AI_KEY_STORAGE = 'student_comment_ai_cfg_v1';
+
+      const DEFAULT_POSITIVE_TAGS = [
+        { id: 'p_focus', label: '上課專注', short: '專注認真' },
+        { id: 'p_question', label: '勇於發問', short: '勇於思考發問' },
+        { id: 'p_logic', label: '邏輯清晰', short: '思維清晰' },
+        { id: 'p_progress', label: '穩定進步', short: '成績穩定進步' },
+        { id: 'p_self', label: '自律守時', short: '自律有條理' },
+        { id: 'p_homework', label: '作業用心', short: '作業確實用心' },
+        { id: 'p_helpful', label: '熱心助人', short: '熱心助人' },
+        { id: 'p_responsible', label: '負責盡職', short: '負責盡職' },
+        { id: 'p_teamwork', label: '善於合作', short: '善於團隊合作' },
+        { id: 'p_polite', label: '謙和有禮', short: '謙和有禮' },
+        { id: 'p_leader', label: '具領導力', short: '具領導風範' },
+        { id: 'p_creative', label: '富有創意', short: '想法有創意' },
+        { id: 'p_express', label: '表達大方', short: '表達流暢大方' },
+        { id: 'p_resilient', label: '抗壓性佳', short: '沉著有韌性' },
+        { id: 'p_detail', label: '細心謹慎', short: '處事細心' },
+        { id: 'p_active', label: '積極參與', short: '積極投入班務' }
+      ];
+
+      const DEFAULT_IMPROVEMENT_TAGS = [
+        { id: 'i_distract', label: '偶爾分心', tip: '課堂再多專注' },
+        { id: 'i_careless', label: '易粗心', tip: '作答更細心檢查' },
+        { id: 'i_time', label: '時間規劃', tip: '加強時間規劃' },
+        { id: 'i_hw', label: '作業準時', tip: '準時繳交作業' },
+        { id: 'i_shy', label: '表達害羞', tip: '更勇敢表達想法' },
+        { id: 'i_review', label: '課後複習', tip: '落實課後複習' },
+        { id: 'i_emotion', label: '情緒沉穩', tip: '情緒管理更沉穩' },
+        { id: 'i_peer', label: '易受影響', tip: '穩住自我步調' },
+        { id: 'i_neat', label: '字跡整潔', tip: '書寫更工整' },
+        { id: 'i_confidence', label: '更有自信', tip: '對自己更有信心' },
+        { id: 'i_ask', label: '主動請教', tip: '遇疑問主動請教' },
+        { id: 'i_prep', label: '課前預習', tip: '加強課前預習' }
+      ];
+
+      const TONES = [
+        { id: 'warm', name: '溫和鼓勵', desc: '溫暖同理・親師合作', icon: 'heart-handshake' },
+        { id: 'friendly', name: '親切活潑', desc: '貼近學生・真誠自然', icon: 'smile' },
+        { id: 'formal', name: '正式典雅', desc: '端莊精練・成績單用', icon: 'award' },
+        { id: 'objective', name: '理性具體', desc: '條理清晰・重點明確', icon: 'clipboard-check' },
+        { id: 'concise', name: '超精簡版', desc: '30字內・俐落直述', icon: 'zap' }
+      ];
+
+      const DEMO_STUDENTS = [
+        { id: 's1', seat: '1', name: '林子涵', nickname: '子涵', role: '班長', pos: ['p_focus', 'p_responsible'], imp: ['i_shy'], special: '', tone: 'warm', seed: 0, comment: '', manualEdited: false },
+        { id: 's2', seat: '2', name: '陳宇軒', nickname: '宇軒', role: '數學科長', pos: ['p_logic', 'p_question'], imp: ['i_careless'], special: '競賽表現亮眼', tone: 'warm', seed: 1, comment: '', manualEdited: false },
+        { id: 's3', seat: '3', name: '張品妍', nickname: '品妍', role: '', pos: ['p_progress', 'p_polite'], imp: ['i_confidence'], special: '', tone: 'warm', seed: 2, comment: '', manualEdited: false },
+        { id: 's4', seat: '4', name: '王柏睿', nickname: '柏睿', role: '體育股長', pos: ['p_active', 'p_teamwork'], imp: ['i_distract'], special: '', tone: 'warm', seed: 3, comment: '', manualEdited: false },
+        { id: 's5', seat: '5', name: '黃語彤', nickname: '語彤', role: '', pos: ['p_self', 'p_detail'], imp: [], special: '作文獲獎', tone: 'warm', seed: 4, comment: '', manualEdited: false }
+      ];
+
+      let state = {
+        students: [],
+        activeId: null,
+        positiveTags: [...DEFAULT_POSITIVE_TAGS],
+        improvementTags: [...DEFAULT_IMPROVEMENT_TAGS],
+        searchQuery: '',
+        autoGenerate: true,
+        aiConfig: { apiKey: '', model: 'gemini-2.5-flash' },
+        aiLoading: false
+      };
+
+      function extractNickname(fullName) {
+        const clean = (fullName || '').trim();
+        if (!clean) return '';
+        if (clean.length <= 2) return clean;
+        if (/^[A-Za-z\s.-]+$/.test(clean)) {
+          return clean.split(/\s+/)[0];
+        }
+        return clean.slice(-2);
+      }
+
+      function loadState() {
+        try {
+          const aiRaw = localStorage.getItem(AI_KEY_STORAGE);
+          if (aiRaw) {
+            const parsedAi = JSON.parse(aiRaw);
+            if (parsedAi && typeof parsedAi.apiKey === 'string') {
+              state.aiConfig.apiKey = parsedAi.apiKey;
+            }
+            if (parsedAi && parsedAi.model) {
+              state.aiConfig.model = parsedAi.model;
+            }
+          }
+        } catch (e) {
+          // ignore
+        }
+
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.students) && parsed.students.length > 0) {
+              state.students = parsed.students;
+              state.activeId = parsed.activeId || parsed.students[0].id;
+              if (Array.isArray(parsed.positiveTags) && parsed.positiveTags.length > 0) {
+                state.positiveTags = parsed.positiveTags;
+              }
+              if (Array.isArray(parsed.improvementTags) && parsed.improvementTags.length > 0) {
+                state.improvementTags = parsed.improvementTags;
+              }
+              return;
+            }
+          }
+        } catch (e) {
+          // ignore
+        }
+
+        state.students = DEMO_STUDENTS.map(s => ({ ...s, pos: [...s.pos], imp: [...s.imp] }));
+        state.students.forEach(s => {
+          s.comment = buildComment(s);
+        });
+        state.activeId = state.students[0].id;
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            students: state.students,
+            activeId: state.activeId,
+            positiveTags: state.positiveTags,
+            improvementTags: state.improvementTags
+          }));
+        } catch (e) {
+          // ignore
+        }
+      }
+
+      function saveAiConfig() {
+        try {
+          localStorage.setItem(AI_KEY_STORAGE, JSON.stringify(state.aiConfig));
+        } catch (e) {
+          // ignore
+        }
+      }
+
+      function getActiveStudent() {
+        return state.students.find(s => s.id === state.activeId) || state.students[0] || null;
+      }
+
+      function pickVariant(arr, seed) {
+        return arr[Math.abs(seed) % arr.length];
+      }
+
+      // Trim politely to ensure <= 50 chars (target ~35-42 chars)
+      function enforceLength(text, maxLen = 50) {
+        const clean = text.replace(/\s+/g, '');
+        if (clean.length <= maxLen) return clean;
+        return clean.slice(0, maxLen - 1).replace(/[，、；：]$/, '') + '。';
+      }
+
+      // Short, natural <= 40-50 char local builder
+      function buildComment(student) {
+        if (!student) return '';
+        const nick = (student.nickname || extractNickname(student.name) || '同學').trim();
+        const tone = student.tone || 'warm';
+        const seed = student.seed || 0;
+        const role = (student.role || '').trim();
+        const special = (student.special || '').trim().replace(/[。！!.,]+$/, '');
+
+        const posObjs = student.pos.map(id => state.positiveTags.find(t => t.id === id)).filter(Boolean);
+        const impObjs = student.imp.map(id => state.improvementTags.find(t => t.id === id)).filter(Boolean);
+
+        if (posObjs.length === 0 && impObjs.length === 0 && !role && !special) {
+          return '';
+        }
+
+        const posStr = posObjs.slice(0, 2).map(t => t.short || t.label).join('且');
+        const impTip = impObjs.slice(0, 1).map(t => t.tip || t.label)[0] || '';
+        const impTip2 = impObjs.length > 1 ? (impObjs[1].tip || impObjs[1].label) : '';
+        const rolePart = role ? `擔任${role}盡責` : '';
+
+        // Combine positive core compactly
+        const strengths = [posStr, rolePart, special].filter(Boolean);
+        const mainStrength = strengths.slice(0, 2).join('，');
+
+        let result = '';
+
+        if (tone === 'concise') {
+          if (mainStrength && impTip) {
+            result = `${nick}${mainStrength}；期許${impTip}，更上層樓。`;
+          } else if (mainStrength) {
+            result = `${nick}${mainStrength}，表現優良，請繼續保持！`;
+          } else {
+            result = `期許${nick}新學期${impTip}，定能穩步進步！`;
+          }
+          return enforceLength(result, 45);
+        }
+
+        if (tone === 'warm') {
+          if (mainStrength && impTip) {
+            result = pickVariant([
+              `${nick}${mainStrength}，表現很棒！若能${impTip}，定會更加耀眼。`,
+              `老師欣賞${nick}${mainStrength}；期盼新學期${impTip}，繼續加油！`,
+              `${nick}這學期${mainStrength}，很值得肯定，若再${impTip}會更出色！`
+            ], seed);
+          } else if (mainStrength) {
+            result = pickVariant([
+              `${nick}${mainStrength}，是班上溫暖的力量，期待新學期持續發光！`,
+              `老師很欣賞${nick}${mainStrength}，願你保持這份熱忱，繼續閃耀！`
+            ], seed);
+          } else {
+            result = `${nick}這學期踏實學習，若能${impTip}${impTip2 ? '並' + impTip2 : ''}，定能展現更棒的自己！`;
+          }
+          return enforceLength(result, 50);
+        }
+
+        if (tone === 'friendly') {
+          if (mainStrength && impTip) {
+            result = pickVariant([
+              `${nick}這學期${mainStrength}，超棒的！下學期試著${impTip}，一定更厲害！`,
+              `親愛的${nick}，你${mainStrength}讓人很喜歡，再多${impTip}就更完美囉！`
+            ], seed);
+          } else if (mainStrength) {
+            result = pickVariant([
+              `${nick}這學期${mainStrength}，表現超亮眼，下學期繼續開心衝刺喔！`,
+              `親愛的${nick}，老師超肯定你${mainStrength}，保持這股熱情繼續加油！`
+            ], seed);
+          } else {
+            result = `${nick}辛苦了！下學期一起挑戰${impTip}，老師相信你一定做得到！`;
+          }
+          return enforceLength(result, 50);
+        }
+
+        if (tone === 'formal') {
+          if (mainStrength && impTip) {
+            result = pickVariant([
+              `${nick}${mainStrength}，深獲師長肯定；惟期許${impTip}，必能更臻完善。`,
+              `${nick}本學期${mainStrength}，表現優良；若能${impTip}，前程更可期。`
+            ], seed);
+          } else if (mainStrength) {
+            result = pickVariant([
+              `${nick}本學期${mainStrength}，品學兼優，期許持續精進、再創佳績。`,
+              `${nick}在校${mainStrength}，表現深獲肯定，盼續秉初衷、精益求精。`
+            ], seed);
+          } else {
+            result = `${nick}本學期循序向學，期勉新學期${impTip}，以展現更佳潛能。`;
+          }
+          return enforceLength(result, 50);
+        }
+
+        // objective
+        if (mainStrength && impTip) {
+          result = pickVariant([
+            `${nick}${mainStrength}，具明顯優勢；建議後續${impTip}，成效將更佳。`,
+            `${nick}本學期${mainStrength}；下階段建議聚焦${impTip}，可穩定提升。`
+          ], seed);
+        } else if (mainStrength) {
+          result = `${nick}${mainStrength}，各項表現穩定良好，建議新學期挑戰更高目標。`;
+        } else {
+          result = `${nick}表現平穩，建議新學期著重${impTip}，有助全面提升學習表現。`;
+        }
+        return enforceLength(result, 50);
+      }
+
+      // Gemini API generation
+      async function generateWithAI() {
+        const student = getActiveStudent();
+        if (!student) return;
+
+        if (!state.aiConfig.apiKey) {
+          document.getElementById('aiModal').classList.remove('hidden');
+          showToast('請先填入您的 Gemini API Key 即可啟用 AI 生成');
+          return;
+        }
+
+        const nick = (student.nickname || extractNickname(student.name) || '同學').trim();
+        const posLabels = student.pos.map(id => {
+          const t = state.positiveTags.find(x => x.id === id);
+          return t ? t.label : '';
+        }).filter(Boolean);
+        const impLabels = student.imp.map(id => {
+          const t = state.improvementTags.find(x => x.id === id);
+          return t ? t.label : '';
+        }).filter(Boolean);
+        const role = (student.role || '').trim();
+        const special = (student.special || '').trim();
+
+        if (posLabels.length === 0 && impLabels.length === 0 && !role && !special) {
+          showToast('請先點選特質或填寫幹部／特別表現');
+          return;
+        }
+
+        const toneObj = TONES.find(t => t.id === student.tone) || TONES[0];
+
+        const promptText = [
+          '你是一位專業且溫暖的台灣中學導師，請撰寫一則學生期末評語。',
+          `【稱呼】${nick}（請自然融入評語中，不要出現其他姓氏）`,
+          posLabels.length ? `【正向特質】${posLabels.join('、')}` : '',
+          role ? `【擔任幹部／科長】${role}` : '',
+          special ? `【特別表現】${special}` : '',
+          impLabels.length ? `【待加強方向】${impLabels.join('、')}` : '',
+          `【指定語氣】${toneObj.name}（${toneObj.desc}）`,
+          '【嚴格規則】',
+          '1. 總字數（含標點符號）盡量控制在 35～40 字以內，絕對不可超過 50 字。',
+          '2. 使用台灣繁體中文，語句流暢自然、不生硬堆砌。',
+          '3. 只輸出評語本文，不要加引號、字數統計或任何額外說明。'
+        ].filter(Boolean).join('\n');
+
+        state.aiLoading = true;
+        updateAiButtonUI();
+
+        try {
+          const model = state.aiConfig.model || 'gemini-2.5-flash';
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(state.aiConfig.apiKey)}`;
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: promptText }] }],
+              generationConfig: {
+                temperature: 0.85,
+                maxOutputTokens: 150
+              }
+            })
+          });
+
+          const data = await res.json();
+          if (!res.ok) {
+            const errMsg = (data && data.error && data.error.message) ? data.error.message : `HTTP ${res.status}`;
+            throw new Error(errMsg);
+          }
+
+          const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          const cleaned = rawText.trim().replace(/^[「"']|[」"']$/g, '').replace(/\n+/g, '');
+          if (!cleaned) {
+            throw new Error('AI 未回傳內容，請再試一次');
+          }
+
+          student.comment = cleaned;
+          student.manualEdited = true;
+          saveState();
+          renderActiveStudent();
+          renderStudentList();
+          showToast(`AI 評語生成完成（${cleaned.length} 字）`);
+        } catch (err) {
+          showToast(`AI 呼叫失敗：${err.message || '請確認 API Key 或網路連線'}`);
+        } finally {
+          state.aiLoading = false;
+          updateAiButtonUI();
+        }
+      }
+
+      function updateAiButtonUI() {
+        const btn = document.getElementById('btnAiGenerate');
+        const label = document.getElementById('btnAiGenerateLabel');
+        const statusText = document.getElementById('aiStatusText');
+        const headerBtn = document.getElementById('btnOpenAiModal');
+
+        if (state.aiConfig.apiKey) {
+          statusText.textContent = 'AI 已連線';
+          headerBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg border transition bg-violet-600 text-white border-violet-600 hover:bg-violet-700';
+        } else {
+          statusText.textContent = '設定 AI 串接';
+          headerBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs sm:text-sm font-medium rounded-lg border transition bg-violet-50 text-violet-700 border-violet-200 hover:bg-violet-100';
+        }
+
+        if (state.aiLoading) {
+          btn.disabled = true;
+          btn.classList.add('opacity-70', 'cursor-wait');
+          label.textContent = 'AI 撰寫中...';
+        } else {
+          btn.disabled = false;
+          btn.classList.remove('opacity-70', 'cursor-wait');
+          label.textContent = 'AI 產生評語';
+        }
+      }
+
+      function updateCharStatus(len) {
+        const pill = document.getElementById('charCountLabel');
+        if (len === 0) {
+          pill.textContent = '0 / 40 字（上限 50）';
+          pill.className = 'px-2.5 py-0.5 text-xs font-semibold rounded-full bg-slate-100 text-slate-500';
+        } else if (len <= 40) {
+          pill.textContent = `${len} 字（理想 40 字內）`;
+          pill.className = 'px-2.5 py-0.5 text-xs font-semibold rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+        } else if (len <= 50) {
+          pill.textContent = `${len} 字（尚在 50 字上限內）`;
+          pill.className = 'px-2.5 py-0.5 text-xs font-semibold rounded-full bg-amber-50 text-amber-700 border border-amber-200';
+        } else {
+          pill.textContent = `${len} 字（已超過 50 字上限！）`;
+          pill.className = 'px-2.5 py-0.5 text-xs font-semibold rounded-full bg-rose-50 text-rose-700 border border-rose-200';
+        }
+      }
+
+      // Toast helper
+      let toastTimer = null;
+      function showToast(msg) {
+        const toast = document.getElementById('toast');
+        const text = document.getElementById('toastMessage');
+        text.textContent = msg;
+        toast.classList.remove('hidden');
+        toast.classList.add('flex');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.add('hidden');
+          toast.classList.remove('flex');
+        }, 2800);
+      }
+
+      function copyToClipboard(text, successMsg) {
+        if (!text) {
+          showToast('目前沒有可複製的內容');
+          return;
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => {
+            showToast(successMsg);
+          }).catch(() => fallbackCopy(text, successMsg));
+        } else {
+          fallbackCopy(text, successMsg);
+        }
+      }
+
+      function fallbackCopy(text, successMsg) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast(successMsg);
+        } catch (e) {
+          showToast('複製失敗，請手動選取文字複製');
+        }
+        document.body.removeChild(ta);
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      // Render functions
+      function renderStudentList() {
+        const container = document.getElementById('studentListContainer');
+        const q = state.searchQuery.trim().toLowerCase();
+        const filtered = state.students.filter(s =>
+          !q || s.name.toLowerCase().includes(q) || String(s.seat).toLowerCase().includes(q) || (s.role || '').toLowerCase().includes(q)
+        );
+
+        const doneCount = state.students.filter(s => (s.comment || '').trim().length > 0).length;
+        const total = state.students.length;
+        document.getElementById('studentCountBadge').textContent = total;
+        document.getElementById('progressText').textContent = `${doneCount} / ${total} 位`;
+        const pct = total > 0 ? Math.round((doneCount / total) * 100) : 0;
+        document.getElementById('progressBar').style.width = `${pct}%`;
+
+        if (filtered.length === 0) {
+          container.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">找不到符合的學生，可點擊上方新增或匯入 Excel</div>`;
+          return;
+        }
+
+        container.innerHTML = filtered.map(s => {
+          const isActive = s.id === state.activeId;
+          const len = (s.comment || '').trim().length;
+          const isDone = len > 0;
+          const overLimit = len > 50;
+          return `
+            <div data-student-id="${s.id}" class="student-row group flex items-center justify-between px-4 py-3 cursor-pointer transition ${isActive ? 'bg-indigo-50/90 border-l-4 border-l-indigo-600' : 'hover:bg-slate-50 border-l-4 border-l-transparent'}">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-7 h-7 rounded-lg text-xs font-bold flex items-center justify-center shrink-0 ${isActive ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'}">
+                  ${escapeHtml(s.seat || '-')}
+                </span>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-sm font-semibold truncate ${isActive ? 'text-indigo-900' : 'text-slate-800'}">${escapeHtml(s.name)}</span>
+                    ${s.role ? `<span class="px-1.5 py-0.2 text-[10px] font-medium rounded bg-indigo-100 text-indigo-700 truncate max-w-[70px]">${escapeHtml(s.role)}</span>` : ''}
+                  </div>
+                  <div class="flex items-center gap-2 mt-0.5 text-[11px] text-slate-500">
+                    <span class="text-emerald-600">+${s.pos.length}</span>
+                    <span class="text-amber-600">△${s.imp.length}</span>
+                    ${isDone ? `<span class="${overLimit ? 'text-rose-600 font-semibold' : 'text-slate-400'}">${len}字</span>` : ''}
+                  </div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${isDone
+                  ? `<span class="w-2.5 h-2.5 rounded-full ${overLimit ? 'bg-rose-500' : 'bg-emerald-500'}" title="${overLimit ? '超過50字' : '已完成'}"></span>`
+                  : '<span class="w-2.5 h-2.5 rounded-full bg-slate-200" title="尚未產生"></span>'}
+                <button type="button" data-delete-id="${s.id}" title="移除此學生" class="delete-student-btn opacity-0 group-hover:opacity-100 p-1 text-slate-400 hover:text-rose-600 rounded transition">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        lucide.createIcons({ attrs: { 'stroke-width': 2 } });
+      }
+
+      function renderActiveStudent() {
+        const student = getActiveStudent();
+        if (!student) {
+          document.getElementById('activeAvatar').textContent = '--';
+          document.getElementById('activeSeat').textContent = '座號 -';
+          document.getElementById('activeFullName').textContent = '尚未有學生資料';
+          document.getElementById('nicknameInput').value = '';
+          document.getElementById('roleInput').value = '';
+          document.getElementById('specialNoteInput').value = '';
+          document.getElementById('commentOutput').value = '';
+          updateCharStatus(0);
+          return;
+        }
+
+        const nick = student.nickname || extractNickname(student.name);
+        document.getElementById('activeAvatar').textContent = nick.slice(0, 2);
+        document.getElementById('activeSeat').textContent = student.seat ? `座號 ${student.seat}` : '無座號';
+        document.getElementById('activeFullName').textContent = student.name;
+        document.getElementById('nicknameInput').value = nick;
+
+        const isDone = (student.comment || '').trim().length > 0;
+        const badge = document.getElementById('activeStatusBadge');
+        if (isDone) {
+          badge.textContent = student.manualEdited ? '已潤飾／AI生成' : '已生成評語';
+          badge.className = 'px-2 py-0.5 text-xs font-medium rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+        } else {
+          badge.textContent = '尚未產生';
+          badge.className = 'px-2 py-0.5 text-xs font-medium rounded-full bg-slate-100 text-slate-500';
+        }
+
+        document.getElementById('selectedTraitSummary').textContent = `（已選 ${student.pos.length} 項優點、${student.imp.length} 項待加強）`;
+        document.getElementById('roleInput').value = student.role || '';
+        document.getElementById('specialNoteInput').value = student.special || '';
+        document.getElementById('commentOutput').value = student.comment || '';
+        updateCharStatus((student.comment || '').length);
+
+        renderTraits(student);
+        renderTones(student);
+      }
+
+      function renderTraits(student) {
+        const posContainer = document.getElementById('positiveTagsContainer');
+        const impContainer = document.getElementById('improvementTagsContainer');
+
+        posContainer.innerHTML = state.positiveTags.map(tag => {
+          const selected = student.pos.includes(tag.id);
+          return `
+            <button type="button" data-trait-type="pos" data-trait-id="${tag.id}" class="tag-btn inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium border ${
+              selected
+                ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                : 'bg-emerald-50/60 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+            }">
+              <span>${selected ? '✓ ' : ''}${escapeHtml(tag.label)}</span>
+            </button>
+          `;
+        }).join('');
+
+        impContainer.innerHTML = state.improvementTags.map(tag => {
+          const selected = student.imp.includes(tag.id);
+          return `
+            <button type="button" data-trait-type="imp" data-trait-id="${tag.id}" class="tag-btn inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium border ${
+              selected
+                ? 'bg-amber-500 text-white border-amber-500 shadow-xs'
+                : 'bg-amber-50/70 text-amber-800 border-amber-200 hover:bg-amber-100'
+            }">
+              <span>${selected ? '✓ ' : ''}${escapeHtml(tag.label)}</span>
+            </button>
+          `;
+        }).join('');
+      }
+
+      function renderTones(student) {
+        const container = document.getElementById('toneSelectorContainer');
+        const currentTone = student.tone || 'warm';
+        container.innerHTML = TONES.map(t => {
+          const active = t.id === currentTone;
+          return `
+            <button type="button" data-tone-id="${t.id}" class="tone-btn text-left p-2.5 rounded-xl border transition ${
+              active
+                ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50 hover:border-indigo-200'
+            }">
+              <div class="flex items-center gap-1.5 font-semibold text-xs sm:text-sm">
+                <i data-lucide="${t.icon}" class="w-4 h-4 shrink-0 ${active ? 'text-indigo-100' : 'text-indigo-500'}"></i>
+                <span class="truncate">${t.name}</span>
+              </div>
+              <div class="mt-0.5 text-[11px] truncate ${active ? 'text-indigo-100' : 'text-slate-500'}">${t.desc}</div>
+            </button>
+          `;
+        }).join('');
+        lucide.createIcons({ attrs: { 'stroke-width': 2 } });
+      }
+
+      function updateCommentForActive(force = false) {
+        const student = getActiveStudent();
+        if (!student) return;
+        if (!force && !state.autoGenerate) return;
+        student.comment = buildComment(student);
+        student.manualEdited = false;
+        saveState();
+        renderActiveStudent();
+        renderStudentList();
+      }
+
+      // Excel Import (supports 座號, 姓名, 幹部/科長, 特別表現)
+      function handleExcelUpload(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          try {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+            const firstSheetName = workbook.SheetNames[0];
+            const sheet = workbook.Sheets[firstSheetName];
+            const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+
+            if (!rows || rows.length === 0) {
+              showToast('檔案中沒有讀取到任何資料');
+              return;
+            }
+
+            let seatCol = -1;
+            let nameCol = -1;
+            let roleCol = -1;
+            let specialCol = -1;
+            let startRow = 0;
+
+            const firstRow = rows[0].map(c => String(c || '').trim());
+            firstRow.forEach((cell, idx) => {
+              if (/姓名|名字|學生|name/i.test(cell)) nameCol = idx;
+              if (/座號|編號|號碼|no|seat/i.test(cell)) seatCol = idx;
+              if (/幹部|科長|股長|小老師|職稱|職務|role/i.test(cell)) roleCol = idx;
+              if (/特別|表現|備註|note/i.test(cell)) specialCol = idx;
+            });
+
+            if (nameCol !== -1 || seatCol !== -1) {
+              startRow = 1;
+              if (nameCol === -1) nameCol = seatCol === 0 ? 1 : 0;
+            } else {
+              const sample0 = String(rows[0][0] || '').trim();
+              const sample1 = String(rows[0][1] || '').trim();
+              if (/^\d+$/.test(sample0) && sample1) {
+                seatCol = 0;
+                nameCol = 1;
+              } else {
+                nameCol = 0;
+              }
+            }
+
+            const imported = [];
+            let autoSeat = 1;
+            for (let i = startRow; i < rows.length; i++) {
+              const row = rows[i];
+              if (!row) continue;
+              const rawName = String(row[nameCol] || '').trim();
+              if (!rawName) continue;
+              const rawSeat = seatCol !== -1 ? String(row[seatCol] || '').trim() : String(autoSeat);
+              const rawRole = roleCol !== -1 ? String(row[roleCol] || '').trim() : '';
+              const rawSpecial = specialCol !== -1 ? String(row[specialCol] || '').trim() : '';
+              imported.push({
+                id: 'imp_' + Date.now() + '_' + i,
+                seat: rawSeat || String(autoSeat),
+                name: rawName,
+                nickname: extractNickname(rawName),
+                role: rawRole,
+                pos: [],
+                imp: [],
+                special: rawSpecial,
+                tone: 'warm',
+                seed: i % 5,
+                comment: '',
+                manualEdited: false
+              });
+              autoSeat++;
+            }
+
+            if (imported.length === 0) {
+              showToast('未在檔案中找到有效的學生姓名');
+              return;
+            }
+
+            state.students = imported;
+            state.activeId = imported[0].id;
+            saveState();
+            renderStudentList();
+            renderActiveStudent();
+            showToast(`成功匯入 ${imported.length} 位學生！`);
+          } catch (err) {
+            showToast('解析檔案失敗，請確認為有效的 Excel 或 CSV 檔');
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      }
+
+      function exportToExcel() {
+        if (state.students.length === 0) {
+          showToast('目前沒有學生資料可以匯出');
+          return;
+        }
+        const toneMap = Object.fromEntries(TONES.map(t => [t.id, t.name]));
+        const posMap = Object.fromEntries(state.positiveTags.map(t => [t.id, t.label]));
+        const impMap = Object.fromEntries(state.improvementTags.map(t => [t.id, t.label]));
+
+        const exportRows = state.students.map(s => ({
+          '座號': s.seat,
+          '姓名': s.name,
+          '評語稱呼': s.nickname || extractNickname(s.name),
+          '幹部／科長': s.role || '',
+          '正向特質': s.pos.map(id => posMap[id]).filter(Boolean).join('、'),
+          '待加強方向': s.imp.map(id => impMap[id]).filter(Boolean).join('、'),
+          '特別表現': s.special || '',
+          '語氣風格': toneMap[s.tone] || '溫和鼓勵',
+          '期末評語': s.comment || '',
+          '字數': (s.comment || '').length
+        }));
+
+        const ws = XLSX.utils.json_to_sheet(exportRows);
+        ws['!cols'] = [
+          { wch: 8 },
+          { wch: 12 },
+          { wch: 10 },
+          { wch: 14 },
+          { wch: 22 },
+          { wch: 18 },
+          { wch: 20 },
+          { wch: 12 },
+          { wch: 52 },
+          { wch: 8 }
+        ];
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, '期末評語');
+        XLSX.writeFile(wb, '學生期末評語彙整.xlsx');
+        showToast('已匯出「學生期末評語彙整.xlsx」');
+      }
+
+      function downloadTemplateExcel() {
+        const templateRows = [
+          { '座號': 1, '姓名': '林子涵', '幹部／科長': '班長' },
+          { '座號': 2, '姓名': '陳宇軒', '幹部／科長': '數學科長' },
+          { '座號': 3, '姓名': '張品妍', '幹部／科長': '' }
+        ];
+        const ws = XLSX.utils.json_to_sheet(templateRows);
+        ws['!cols'] = [{ wch: 8 }, { wch: 14 }, { wch: 14 }];
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, '學生名單');
+        XLSX.writeFile(wb, '學生名單匯入範本.xlsx');
+        showToast('已下載「學生名單匯入範本.xlsx」');
+      }
+
+      function moveStudent(delta) {
+        if (state.students.length === 0) return;
+        const idx = state.students.findIndex(s => s.id === state.activeId);
+        const nextIdx = (idx + delta + state.students.length) % state.students.length;
+        state.activeId = state.students[nextIdx].id;
+        saveState();
+        renderStudentList();
+        renderActiveStudent();
+      }
+
+      function bindEvents() {
+        // Student list click & delete
+        document.getElementById('studentListContainer').addEventListener('click', (e) => {
+          const delBtn = e.target.closest('.delete-student-btn');
+          if (delBtn) {
+            e.stopPropagation();
+            const delId = delBtn.getAttribute('data-delete-id');
+            state.students = state.students.filter(s => s.id !== delId);
+            if (state.activeId === delId) {
+              state.activeId = state.students[0] ? state.students[0].id : null;
+            }
+            saveState();
+            renderStudentList();
+            renderActiveStudent();
+            showToast('已移除該學生');
+            return;
+          }
+          const row = e.target.closest('.student-row');
+          if (row) {
+            state.activeId = row.getAttribute('data-student-id');
+            saveState();
+            renderStudentList();
+            renderActiveStudent();
+          }
+        });
+
+        document.getElementById('studentSearch').addEventListener('input', (e) => {
+          state.searchQuery = e.target.value;
+          renderStudentList();
+        });
+
+        document.getElementById('nicknameInput').addEventListener('input', (e) => {
+          const student = getActiveStudent();
+          if (!student) return;
+          student.nickname = e.target.value;
+          updateCommentForActive();
+        });
+
+        // Trait toggles
+        function onTraitClick(e) {
+          const btn = e.target.closest('[data-trait-id]');
+          if (!btn) return;
+          const student = getActiveStudent();
+          if (!student) return;
+          const type = btn.getAttribute('data-trait-type');
+          const id = btn.getAttribute('data-trait-id');
+          const list = type === 'pos' ? student.pos : student.imp;
+          const idx = list.indexOf(id);
+          if (idx === -1) list.push(id);
+          else list.splice(idx, 1);
+          updateCommentForActive();
+        }
+        document.getElementById('positiveTagsContainer').addEventListener('click', onTraitClick);
+        document.getElementById('improvementTagsContainer').addEventListener('click', onTraitClick);
+
+        document.getElementById('btnAddPosTag').addEventListener('click', () => {
+          const input = document.getElementById('customPosInput');
+          const val = input.value.trim();
+          if (!val) return;
+          const newId = 'cp_' + Date.now();
+          state.positiveTags.push({ id: newId, label: val, short: val });
+          const student = getActiveStudent();
+          if (student) student.pos.push(newId);
+          input.value = '';
+          updateCommentForActive();
+          showToast(`已新增優點標籤「${val}」`);
+        });
+
+        document.getElementById('btnAddImpTag').addEventListener('click', () => {
+          const input = document.getElementById('customImpInput');
+          const val = input.value.trim();
+          if (!val) return;
+          const newId = 'ci_' + Date.now();
+          state.improvementTags.push({ id: newId, label: val, tip: `加強${val}` });
+          const student = getActiveStudent();
+          if (student) student.imp.push(newId);
+          input.value = '';
+          updateCommentForActive();
+          showToast(`已新增待加強標籤「${val}」`);
+        });
+
+        document.getElementById('btnClearTraits').addEventListener('click', () => {
+          const student = getActiveStudent();
+          if (!student) return;
+          student.pos = [];
+          student.imp = [];
+          student.role = '';
+          student.special = '';
+          student.comment = '';
+          student.manualEdited = false;
+          saveState();
+          renderActiveStudent();
+          renderStudentList();
+          showToast('已清除本生勾選內容');
+        });
+
+        document.getElementById('roleInput').addEventListener('input', (e) => {
+          const student = getActiveStudent();
+          if (!student) return;
+          student.role = e.target.value;
+          updateCommentForActive();
+        });
+
+        document.getElementById('specialNoteInput').addEventListener('input', (e) => {
+          const student = getActiveStudent();
+          if (!student) return;
+          student.special = e.target.value;
+          updateCommentForActive();
+        });
+
+        document.querySelectorAll('.quick-note-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const student = getActiveStudent();
+            if (!student) return;
+            const note = btn.getAttribute('data-quick-note');
+            student.special = student.special ? `${student.special}、${note}` : note;
+            document.getElementById('specialNoteInput').value = student.special;
+            updateCommentForActive();
+          });
+        });
+
+        document.getElementById('toneSelectorContainer').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-tone-id]');
+          if (!btn) return;
+          const student = getActiveStudent();
+          if (!student) return;
+          student.tone = btn.getAttribute('data-tone-id');
+          updateCommentForActive(true);
+        });
+
+        document.getElementById('autoGenerateToggle').addEventListener('change', (e) => {
+          state.autoGenerate = e.target.checked;
+        });
+
+        document.getElementById('commentOutput').addEventListener('input', (e) => {
+          const student = getActiveStudent();
+          if (!student) return;
+          student.comment = e.target.value;
+          student.manualEdited = true;
+          updateCharStatus(student.comment.length);
+          saveState();
+          renderStudentList();
+        });
+
+        document.getElementById('btnAiGenerate').addEventListener('click', generateWithAI);
+
+        document.getElementById('btnRegenerate').addEventListener('click', () => {
+          const student = getActiveStudent();
+          if (!student) return;
+          student.seed = (student.seed || 0) + 1;
+          updateCommentForActive(true);
+          showToast('已切換另一種句型');
+        });
+
+        document.getElementById('btnCopyOne').addEventListener('click', () => {
+          const student = getActiveStudent();
+          copyToClipboard(student ? student.comment : '', '已複製該生評語');
+        });
+
+        document.getElementById('btnCopyAll').addEventListener('click', () => {
+          const lines = state.students
+            .filter(s => (s.comment || '').trim().length > 0)
+            .map(s => `${s.seat ? s.seat + '號 ' : ''}${s.name}：${s.comment}`);
+          if (lines.length === 0) {
+            showToast('尚未產生任何評語');
+            return;
+          }
+          copyToClipboard(lines.join('\n'), `已複製 ${lines.length} 位學生的評語`);
+        });
+
+        document.getElementById('btnPrevStudent').addEventListener('click', () => moveStudent(-1));
+        document.getElementById('btnNextStudent').addEventListener('click', () => moveStudent(1));
+        document.getElementById('btnSaveAndNext').addEventListener('click', () => {
+          const student = getActiveStudent();
+          if (student && !student.comment) {
+            student.comment = buildComment(student);
+          }
+          saveState();
+          moveStudent(1);
+        });
+
+        document.getElementById('excelFileInput').addEventListener('change', (e) => {
+          const file = e.target.files[0];
+          if (file) handleExcelUpload(file);
+          e.target.value = '';
+        });
+        document.getElementById('btnExportExcel').addEventListener('click', exportToExcel);
+        document.getElementById('btnDownloadTemplate').addEventListener('click', downloadTemplateExcel);
+
+        document.getElementById('btnResetDemo').addEventListener('click', () => {
+          state.students = DEMO_STUDENTS.map(s => ({ ...s, pos: [...s.pos], imp: [...s.imp] }));
+          state.students.forEach(s => { s.comment = buildComment(s); });
+          state.activeId = state.students[0].id;
+          state.positiveTags = [...DEFAULT_POSITIVE_TAGS];
+          state.improvementTags = [...DEFAULT_IMPROVEMENT_TAGS];
+          saveState();
+          renderStudentList();
+          renderActiveStudent();
+          showToast('已重設為範例名單');
+        });
+
+        // AI Settings Modal
+        const aiModal = document.getElementById('aiModal');
+        const closeAi = () => aiModal.classList.add('hidden');
+        document.getElementById('btnOpenAiModal').addEventListener('click', () => {
+          document.getElementById('aiApiKeyInput').value = state.aiConfig.apiKey || '';
+          document.getElementById('aiModelSelect').value = state.aiConfig.model || 'gemini-2.5-flash';
+          aiModal.classList.remove('hidden');
+        });
+        document.getElementById('btnCloseAiModal').addEventListener('click', closeAi);
+        document.getElementById('btnCancelAiModal').addEventListener('click', closeAi);
+        document.getElementById('btnToggleKeyVis').addEventListener('click', () => {
+          const inp = document.getElementById('aiApiKeyInput');
+          inp.type = inp.type === 'password' ? 'text' : 'password';
+        });
+        document.getElementById('btnSaveAiKey').addEventListener('click', () => {
+          state.aiConfig.apiKey = document.getElementById('aiApiKeyInput').value.trim();
+          state.aiConfig.model = document.getElementById('aiModelSelect').value;
+          saveAiConfig();
+          updateAiButtonUI();
+          closeAi();
+          showToast(state.aiConfig.apiKey ? '已儲存 AI 設定，現在可點擊「AI 產生評語」' : '已切換回離線模板模式');
+        });
+        document.getElementById('btnClearAiKey').addEventListener('click', () => {
+          state.aiConfig.apiKey = '';
+          document.getElementById('aiApiKeyInput').value = '';
+          saveAiConfig();
+          updateAiButtonUI();
+          showToast('已清除 API Key');
+        });
+
+        // Add student modal
+        const addModal = document.getElementById('addStudentModal');
+        const closeAdd = () => addModal.classList.add('hidden');
+        document.getElementById('btnOpenAddModal').addEventListener('click', () => {
+          document.getElementById('newStudentSeat').value = String(state.students.length + 1);
+          document.getElementById('newStudentName').value = '';
+          document.getElementById('newStudentRole').value = '';
+          addModal.classList.remove('hidden');
+          document.getElementById('newStudentName').focus();
+        });
+        document.getElementById('btnCloseAddModal').addEventListener('click', closeAdd);
+        document.getElementById('btnCancelAddModal').addEventListener('click', closeAdd);
+        document.getElementById('btnConfirmAddStudent').addEventListener('click', () => {
+          const name = document.getElementById('newStudentName').value.trim();
+          const seat = document.getElementById('newStudentSeat').value.trim();
+          const role = document.getElementById('newStudentRole').value.trim();
+          if (!name) {
+            showToast('請輸入學生姓名');
+            return;
+          }
+          const newStudent = {
+            id: 's_' + Date.now(),
+            seat: seat || String(state.students.length + 1),
+            name,
+            nickname: extractNickname(name),
+            role,
+            pos: [],
+            imp: [],
+            special: '',
+            tone: 'warm',
+            seed: state.students.length % 5,
+            comment: '',
+            manualEdited: false
+          };
+          state.students.push(newStudent);
+          state.activeId = newStudent.id;
+          saveState();
+          renderStudentList();
+          renderActiveStudent();
+          closeAdd();
+          showToast(`已新增學生「${name}」`);
+        });
+
+        // Paste modal
+        const pasteModal = document.getElementById('pasteModal');
+        const closePaste = () => pasteModal.classList.add('hidden');
+        document.getElementById('btnOpenPasteModal').addEventListener('click', () => {
+          document.getElementById('pasteTextarea').value = '';
+          pasteModal.classList.remove('hidden');
+          document.getElementById('pasteTextarea').focus();
+        });
+        document.getElementById('btnClosePasteModal').addEventListener('click', closePaste);
+        document.getElementById('btnCancelPasteModal').addEventListener('click', closePaste);
+        document.getElementById('btnConfirmPaste').addEventListener('click', () => {
+          const raw = document.getElementById('pasteTextarea').value;
+          const names = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+          if (names.length === 0) {
+            showToast('請至少輸入一位學生姓名');
+            return;
+          }
+          const replace = document.getElementById('pasteReplaceToggle').checked;
+          const startSeat = replace ? 1 : state.students.length + 1;
+          const created = names.map((name, idx) => ({
+            id: 'p_' + Date.now() + '_' + idx,
+            seat: String(startSeat + idx),
+            name,
+            nickname: extractNickname(name),
+            role: '',
+            pos: [],
+            imp: [],
+            special: '',
+            tone: 'warm',
+            seed: idx % 5,
+            comment: '',
+            manualEdited: false
+          }));
+          if (replace) state.students = created;
+          else state.students = state.students.concat(created);
+          state.activeId = created[0].id;
+          saveState();
+          renderStudentList();
+          renderActiveStudent();
+          closePaste();
+          showToast(`已匯入 ${created.length} 位學生`);
+        });
+      }
+
+      // Init
+      loadState();
+      bindEvents();
+      updateAiButtonUI();
+      renderStudentList();
+      renderActiveStudent();
+      lucide.createIcons({ attrs: { 'stroke-width': 2 } });
+    })();
+  </script>
+</body>
+</html>
