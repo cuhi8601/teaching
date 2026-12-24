@@ -581,57 +581,60 @@
         return items.slice(0, -1).join('、') + lastSep + items[items.length - 1];
       }
 
-      // Natural, warm teacher rephrasing for common colloquial improvement labels
+      // Concise, warm 2-4 char teacher rephrasing so even multi-tag comments stay strictly <= 50 chars
       const SOFT_IMP_MAP = [
-        { pattern: /座位.*亂|髒亂|環境/, short: '維持環境整潔', full: '養成整理座位與環境的好習慣' },
-        { pattern: /忘東忘西|健忘|常忘/, short: '留意隨身物品與細節', full: '多留意生活細節與物品整理' },
-        { pattern: /講話.*衝|說話.*衝|口氣|脾氣/, short: '溝通語氣更柔和', full: '與人溝通時語氣更柔和體貼' },
-        { pattern: /太high|太嗨|躁動|坐不住/, short: '課堂適時沉澱心情', full: '課堂上適時沉澱心情、收放得宜' },
-        { pattern: /精神.*不佳|打瞌睡|想睡|愛睡/, short: '調整作息維持好精神', full: '規律作息讓上課精神更飽滿' },
-        { pattern: /與人為善|人際|吵架|衝突/, short: '多包容傾聽同儕', full: '以更包容體貼的心與同學相處' },
-        { pattern: /愛講話|聊天|多話/, short: '課堂自律少交談', full: '上課時保持安靜專注' },
-        { pattern: /遲到|晚到/, short: '養成準時習慣', full: '妥善掌握出門時間、準時到校' },
-        { pattern: /手機|3C|3c/, short: '自律使用3C產品', full: '更有紀律地管理3C使用時間' },
-        { pattern: /偶爾分心|分心/, short: '課堂更專注', full: '課堂上保持專注投入' },
-        { pattern: /易粗心|粗心/, short: '作答更細心', full: '作答時放慢步調仔細檢查' },
-        { pattern: /時間規劃/, short: '做好時間管理', full: '更有條理地規劃作息與讀書時間' },
-        { pattern: /作業準時|缺交|遲交/, short: '按時完成作業', full: '留意作業期限並確實完成' },
-        { pattern: /表達害羞|害羞/, short: '勇敢表達想法', full: '更有自信地分享自己的見解' },
-        { pattern: /課後複習/, short: '落實課後複習', full: '養成每日複習整理重點的習慣' },
-        { pattern: /情緒沉穩/, short: '沉穩面對情緒', full: '面對壓力時更沉著冷靜地調適' },
-        { pattern: /易受影響/, short: '穩住自我步調', full: '堅定自己的學習節奏不受干擾' },
-        { pattern: /字跡整潔/, short: '書寫更工整', full: '寫字與筆記再多一分細心工整' },
-        { pattern: /更有自信/, short: '多相信自己', full: '多肯定自己的潛力、勇敢嘗試' },
-        { pattern: /主動請教/, short: '遇疑主動發問', full: '遇到疑問時主動向師長同學請教' },
-        { pattern: /課前預習/, short: '落實課前預習', full: '提前預習讓課堂吸收更順暢' }
+        { pattern: /座位.*亂|髒亂|環境/, micro: '環境整潔', short: '維持整潔', full: '維持座位整潔' },
+        { pattern: /忘東忘西|健忘|常忘/, micro: '細心收物', short: '留意物品細節', full: '多留意生活細節' },
+        { pattern: /講話.*衝|說話.*衝|口氣|脾氣/, micro: '語氣柔和', short: '說話更柔和', full: '溝通語氣更柔和' },
+        { pattern: /太high|太嗨|躁動|坐不住/, micro: '課堂沉穩', short: '課堂更沉穩', full: '課堂適時沉澱心情' },
+        { pattern: /精神.*不佳|打瞌睡|想睡|愛睡/, micro: '規律作息', short: '養足精神', full: '規律作息保持好精神' },
+        { pattern: /與人為善|人際|吵架|衝突/, micro: '包容同儕', short: '體貼同儕', full: '更包容體貼同學' },
+        { pattern: /愛講話|聊天|多話/, micro: '上課自律', short: '課堂自律', full: '上課保持安靜專注' },
+        { pattern: /遲到|晚到/, micro: '準時到校', short: '養成準時', full: '掌握時間準時到校' },
+        { pattern: /手機|3C|3c/, micro: '自律用3C', short: '節制用3C', full: '自律管理3C時間' },
+        { pattern: /偶爾分心|分心/, micro: '上課專心', short: '課堂專注', full: '課堂保持專注' },
+        { pattern: /易粗心|粗心/, micro: '作答細心', short: '細心檢查', full: '作答更細心檢查' },
+        { pattern: /時間規劃/, micro: '時間管理', short: '規劃時間', full: '善用與規劃時間' },
+        { pattern: /作業準時|缺交|遲交/, micro: '準時交作業', short: '按時繳交作業', full: '按時完成各項作業' },
+        { pattern: /表達害羞|害羞/, micro: '勇於表達', short: '勇敢發言', full: '更有自信表達想法' },
+        { pattern: /課後複習/, micro: '課後複習', short: '落實複習', full: '養成課後複習習慣' },
+        { pattern: /情緒沉穩/, micro: '情緒沉穩', short: '沉穩應對', full: '沉穩調適自我情緒' },
+        { pattern: /易受影響/, micro: '穩住步調', short: '堅定步調', full: '穩住自我學習步調' },
+        { pattern: /字跡整潔/, micro: '字跡工整', short: '書寫工整', full: '書寫再多一分工整' },
+        { pattern: /更有自信/, micro: '展現自信', short: '相信自己', full: '多相信自己的潛力' },
+        { pattern: /主動請教/, micro: '主動發問', short: '勇於請教', full: '遇疑問主動請教' },
+        { pattern: /課前預習/, micro: '課前預習', short: '落實預習', full: '養成課前預習習慣' }
       ];
 
-      function rephraseImprovement(tag, compact) {
+      function rephraseImprovement(tag, level) {
         const label = (tag.label || '').trim();
         for (const rule of SOFT_IMP_MAP) {
           if (rule.pattern.test(label)) {
-            return compact ? rule.short : rule.full;
+            return level === 'micro' ? rule.micro : (level === 'short' ? rule.short : rule.full);
           }
         }
-        if (tag.tip && !tag.tip.startsWith('加強') && !tag.tip.startsWith('改善')) {
-          return tag.tip;
-        }
-        return compact ? `留意${label}` : `在「${label}」上多加調整`;
+        return label;
       }
 
-      // Format improvement tags naturally using teacher's own words (never dropping selected items)
-      function formatImprovementPhrase(impObjs) {
+      function formatImprovementPhrase(impObjs, level) {
         if (impObjs.length === 0) return '';
         if (impObjs.length === 1) {
-          return rephraseImprovement(impObjs[0], false);
+          return rephraseImprovement(impObjs[0], level === 'micro' ? 'short' : 'full');
         }
-        const phrases = impObjs.map(t => rephraseImprovement(t, true));
-        return joinList(phrases, '並');
+        const phrases = impObjs.map(t => rephraseImprovement(t, level));
+        return joinList(phrases, level === 'micro' ? '、' : '與');
       }
 
-      // Short, natural builder that keeps ALL selected traits (never silently drops tags)
-      function buildComment(student) {
-        if (!student) return '';
+      // Hard <= 50 char finisher (only triggers if user selects an extreme number of tags)
+      function hardCap50(text) {
+        const clean = text.replace(/\s+/g, '');
+        if (clean.length <= 50) return clean;
+        const cut = clean.slice(0, 49).replace(/[，、；：並與且及]$/, '');
+        return cut + '。';
+      }
+
+      // Build candidate comment at a given verbosity level ('normal' | 'compact' | 'micro')
+      function composeByLevel(student, level) {
         const nick = (student.nickname || extractNickname(student.name) || '同學').trim();
         const tone = student.tone || 'warm';
         const seed = student.seed || 0;
@@ -641,108 +644,131 @@
         const posObjs = student.pos.map(id => state.positiveTags.find(t => t.id === id)).filter(Boolean);
         const impObjs = student.imp.map(id => state.improvementTags.find(t => t.id === id)).filter(Boolean);
 
-        if (posObjs.length === 0 && impObjs.length === 0 && !role && !special) {
-          return '';
-        }
-
-        const totalSelected = posObjs.length + impObjs.length + (role ? 1 : 0) + (special ? 1 : 0);
-        const isDense = totalSelected >= 4;
-
-        // Use shorter labels when many tags are selected so the total stays compact
-        const posStr = posObjs.length > 0
-          ? joinList(posObjs.map(t => (isDense || posObjs.length > 2) ? t.label : (t.short || t.label)), posObjs.length === 2 ? '且' : '、')
+        const posWords = posObjs.map(t => level === 'normal' ? (t.short || t.label) : t.label);
+        const posStr = posWords.length > 0
+          ? joinList(posWords, level === 'micro' ? '、' : (posWords.length === 2 ? '且' : '、'))
           : '';
-        const impTip = formatImprovementPhrase(impObjs);
-        const rolePart = role ? `擔任${role}盡責` : '';
-
+        const impTip = formatImprovementPhrase(impObjs, level === 'normal' ? 'short' : 'micro');
+        const rolePart = role ? (level === 'micro' ? `任${role}盡責` : `擔任${role}盡責`) : '';
         const strengths = [posStr, rolePart, special].filter(Boolean);
         const mainStrength = strengths.join('，');
 
-        let result = '';
-
-        if (tone === 'concise') {
+        // Ultra-compact fallback guaranteed to keep all tags inside <= 50 chars
+        if (level === 'micro') {
           if (mainStrength && impTip) {
-            result = `${nick}${mainStrength}；期許${impTip}。`;
-          } else if (mainStrength) {
-            result = `${nick}${mainStrength}，表現優良！`;
-          } else {
-            result = `期許${nick}新學期${impTip}，穩步進步！`;
+            return `${nick}${mainStrength}；盼留意${impTip}，更精進！`;
           }
-          return result.replace(/\s+/g, '');
+          if (mainStrength) {
+            return `${nick}${mainStrength}，表現優良，請保持！`;
+          }
+          return `期許${nick}留意${impTip}，穩步成長！`;
         }
 
+        // Compact level (targets ~34-46 chars)
+        if (level === 'compact') {
+          if (tone === 'formal') {
+            if (mainStrength && impTip) return `${nick}${mainStrength}；期許注重${impTip}，更臻完善。`;
+            if (mainStrength) return `${nick}${mainStrength}，品學兼優，期許再創佳績。`;
+            return `${nick}循序向學，期勉留意${impTip}，展現潛能。`;
+          }
+          if (tone === 'friendly') {
+            if (mainStrength && impTip) return `${nick}${mainStrength}很棒！再留意${impTip}就更完美！`;
+            if (mainStrength) return `${nick}${mainStrength}超棒，下學期繼續加油喔！`;
+            return `${nick}下學期一起注重${impTip}，加油喔！`;
+          }
+          if (tone === 'objective') {
+            if (mainStrength && impTip) return `${nick}${mainStrength}；建議注重${impTip}，表現更佳。`;
+            if (mainStrength) return `${nick}${mainStrength}，表現穩定，可挑戰更高目標。`;
+            return `${nick}表現平穩，建議著重${impTip}以提升成效。`;
+          }
+          if (tone === 'concise') {
+            if (mainStrength && impTip) return `${nick}${mainStrength}；盼注重${impTip}。`;
+            if (mainStrength) return `${nick}${mainStrength}，表現優良！`;
+            return `期許${nick}注重${impTip}，穩步進步！`;
+          }
+          // warm compact
+          if (mainStrength && impTip) return `${nick}${mainStrength}，若能注重${impTip}，必更耀眼！`;
+          if (mainStrength) return `${nick}${mainStrength}，期許持續保持熱忱發光！`;
+          return `${nick}踏實學習，若能注重${impTip}，必更出色！`;
+        }
+
+        // Normal level (targets ~32-44 chars)
+        if (tone === 'concise') {
+          if (mainStrength && impTip) return `${nick}${mainStrength}；期許注重${impTip}，更上層樓。`;
+          if (mainStrength) return `${nick}${mainStrength}，表現優良，請繼續保持！`;
+          return `期許${nick}新學期注重${impTip}，穩步進步！`;
+        }
         if (tone === 'warm') {
           if (mainStrength && impTip) {
-            result = isDense
-              ? `${nick}${mainStrength}；期盼能${impTip}，繼續加油！`
-              : pickVariant([
-                  `${nick}${mainStrength}，表現很棒！若能${impTip}，定會更耀眼。`,
-                  `老師欣賞${nick}${mainStrength}；期盼新學期${impTip}，繼續加油！`,
-                  `${nick}這學期${mainStrength}，值得肯定，若再${impTip}會更出色！`
-                ], seed);
-          } else if (mainStrength) {
-            result = pickVariant([
+            return pickVariant([
+              `${nick}${mainStrength}，表現很棒！若能注重${impTip}，必更耀眼。`,
+              `老師欣賞${nick}${mainStrength}；期盼多注重${impTip}，繼續加油！`,
+              `${nick}這學期${mainStrength}，值得肯定，若兼顧${impTip}會更出色！`
+            ], seed);
+          }
+          if (mainStrength) {
+            return pickVariant([
               `${nick}${mainStrength}，是班上溫暖的力量，期待新學期持續發光！`,
               `老師很欣賞${nick}${mainStrength}，願你保持這份熱忱，繼續閃耀！`
             ], seed);
-          } else {
-            result = `${nick}這學期踏實學習，若能${impTip}，定能展現更棒的自己！`;
           }
-          return result.replace(/\s+/g, '');
+          return `${nick}這學期踏實學習，若能注重${impTip}，定能展現更棒的自己！`;
         }
-
         if (tone === 'friendly') {
           if (mainStrength && impTip) {
-            result = isDense
-              ? `${nick}你${mainStrength}很棒！下學期再${impTip}就更完美囉！`
-              : pickVariant([
-                  `${nick}這學期${mainStrength}，超棒的！下學期試著${impTip}，一定更厲害！`,
-                  `親愛的${nick}，你${mainStrength}讓人很喜歡，再多${impTip}就更完美囉！`
-                ], seed);
-          } else if (mainStrength) {
-            result = pickVariant([
-              `${nick}這學期${mainStrength}，表現超亮眼，下學期繼續開心衝刺喔！`,
-              `親愛的${nick}，老師超肯定你${mainStrength}，保持這股熱情繼續加油！`
+            return pickVariant([
+              `${nick}這學期${mainStrength}，超棒的！再注重${impTip}一定更厲害！`,
+              `親愛的${nick}，你${mainStrength}讓人喜歡，兼顧${impTip}就完美囉！`
             ], seed);
-          } else {
-            result = `${nick}辛苦了！下學期一起${impTip}，老師相信你一定做得到！`;
           }
-          return result.replace(/\s+/g, '');
+          if (mainStrength) {
+            return pickVariant([
+              `${nick}這學期${mainStrength}，表現超亮眼，下學期繼續開心衝刺喔！`,
+              `親愛的${nick}，老師超肯定你${mainStrength}，保持熱情繼續加油！`
+            ], seed);
+          }
+          return `${nick}辛苦了！下學期一起注重${impTip}，老師相信你做得到！`;
         }
-
         if (tone === 'formal') {
           if (mainStrength && impTip) {
-            result = isDense
-              ? `${nick}${mainStrength}；惟期許${impTip}，更臻完善。`
-              : pickVariant([
-                  `${nick}${mainStrength}，深獲肯定；惟期許${impTip}，必能更臻完善。`,
-                  `${nick}本學期${mainStrength}，表現優良；若能${impTip}，前程可期。`
-                ], seed);
-          } else if (mainStrength) {
-            result = pickVariant([
+            return pickVariant([
+              `${nick}${mainStrength}，深獲肯定；期許注重${impTip}，更臻完善。`,
+              `${nick}本學期${mainStrength}，表現優良；若兼顧${impTip}，前程可期。`
+            ], seed);
+          }
+          if (mainStrength) {
+            return pickVariant([
               `${nick}本學期${mainStrength}，品學兼優，期許持續精進、再創佳績。`,
               `${nick}在校${mainStrength}，表現深獲肯定，盼續秉初衷、精益求精。`
             ], seed);
-          } else {
-            result = `${nick}本學期循序向學，期勉新學期${impTip}，展現更佳潛能。`;
           }
-          return result.replace(/\s+/g, '');
+          return `${nick}本學期循序向學，期勉新學期注重${impTip}，展現更佳潛能。`;
         }
-
         // objective
         if (mainStrength && impTip) {
-          result = isDense
-            ? `${nick}${mainStrength}；建議後續${impTip}，表現將更佳。`
-            : pickVariant([
-                `${nick}${mainStrength}，具明顯優勢；建議後續${impTip}，成效將更佳。`,
-                `${nick}本學期${mainStrength}；下階段建議${impTip}，可穩定提升。`
-              ], seed);
-        } else if (mainStrength) {
-          result = `${nick}${mainStrength}，各項表現穩定良好，建議新學期挑戰更高目標。`;
-        } else {
-          result = `${nick}表現平穩，建議新學期${impTip}，有助全面提升學習表現。`;
+          return pickVariant([
+            `${nick}${mainStrength}，具明顯優勢；建議注重${impTip}，成效更佳。`,
+            `${nick}本學期${mainStrength}；下階段建議聚焦${impTip}，穩定提升。`
+          ], seed);
         }
-        return result.replace(/\s+/g, '');
+        if (mainStrength) {
+          return `${nick}${mainStrength}，各項表現穩定良好，建議新學期挑戰更高目標。`;
+        }
+        return `${nick}表現平穩，建議新學期著重${impTip}，有助全面提升表現。`;
+      }
+
+      // Adaptive builder: tries normal -> compact -> micro -> hardCap50, strictly <= 50 chars
+      function buildComment(student) {
+        if (!student) return '';
+        const hasAny = student.pos.length > 0 || student.imp.length > 0 || (student.role || '').trim() || (student.special || '').trim();
+        if (!hasAny) return '';
+
+        const c1 = composeByLevel(student, 'normal').replace(/\s+/g, '');
+        if (c1.length <= 50) return c1;
+        const c2 = composeByLevel(student, 'compact').replace(/\s+/g, '');
+        if (c2.length <= 50) return c2;
+        const c3 = composeByLevel(student, 'micro').replace(/\s+/g, '');
+        return hardCap50(c3);
       }
 
       // Gemini API generation
@@ -786,7 +812,7 @@
           '【撰寫原則（非常重要）】',
           '1. 請消化上述觀察，用導師自然、委婉、具教育溫度的話重新詮釋，**絕對不要生硬照抄標籤原字**（例如「座位髒亂」改寫為維持環境整潔、「忘東忘西」改寫為多留意細節與物品、「講話太衝」改寫為溝通更柔和、「上課太high」改寫為課堂適時沉澱心情）。',
           '2. 每一項勾選的優點與待加強都要巧妙涵蓋進語意中，不可遺漏。',
-          '3. 總字數（含標點符號）盡量控制在 35～42 字以內，絕對不可超過 50 字。',
+          '3. 用高度凝練的短句表達，總字數（含標點符號）必須控制在 32～42 字，絕對不可超過 50 字（超過 50 字會被系統退回）。',
           '4. 使用台灣繁體中文，只輸出評語本文，不要加引號、字數統計或任何額外說明。'
         ].filter(Boolean).join('\n');
 
@@ -796,28 +822,41 @@
         try {
           const model = state.aiConfig.model || 'gemini-2.5-flash';
           const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(state.aiConfig.apiKey)}`;
-          const res = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: promptText }] }],
-              generationConfig: {
-                temperature: 0.85,
-                maxOutputTokens: 150
-              }
-            })
-          });
 
-          const data = await res.json();
-          if (!res.ok) {
-            const errMsg = (data && data.error && data.error.message) ? data.error.message : `HTTP ${res.status}`;
-            throw new Error(errMsg);
+          async function callGeminiOnce(textPrompt, temp) {
+            const res = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: textPrompt }] }],
+                generationConfig: { temperature: temp, maxOutputTokens: 120 }
+              })
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              const errMsg = (data && data.error && data.error.message) ? data.error.message : `HTTP ${res.status}`;
+              throw new Error(errMsg);
+            }
+            const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            return rawText.trim().replace(/^[「"']|[」"']$/g, '').replace(/\s+/g, '');
           }
 
-          const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-          const cleaned = rawText.trim().replace(/^[「"']|[」"']$/g, '').replace(/\n+/g, '');
+          let cleaned = await callGeminiOnce(promptText, 0.8);
           if (!cleaned) {
             throw new Error('AI 未回傳內容，請再試一次');
+          }
+
+          // Strict <= 50 char guard: if AI exceeded 50 chars, automatically ask AI to condense once
+          if (cleaned.length > 50) {
+            const shortenPrompt = `請將以下學生評語濃縮改寫，保留所有優點與期許重點，語氣維持「${toneObj.name}」，總字數（含標點）必須嚴格控制在 38～46 字以內（絕對不可超過 50 字）。只輸出改寫後的評語，不加任何說明：\n${cleaned}`;
+            const shortened = await callGeminiOnce(shortenPrompt, 0.5);
+            if (shortened && shortened.length <= 50) {
+              cleaned = shortened;
+            } else if (shortened) {
+              cleaned = hardCap50(shortened);
+            } else {
+              cleaned = hardCap50(cleaned);
+            }
           }
 
           student.comment = cleaned;
